@@ -62,7 +62,7 @@ async function openDatabase(path) {
   return sqliteAdapter(db);
 }
 
-function byteRange(header, size) {
+export function byteRange(header, size) {
   const match = /^bytes=(\d*)-(\d*)$/.exec(header || '');
   if (!match || (!match[1] && !match[2])) return null;
   const start = match[1] ? Number(match[1]) : Math.max(0, size - Number(match[2]));

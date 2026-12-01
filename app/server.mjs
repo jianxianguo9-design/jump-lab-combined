@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { maxVideoBytes, playableMp4, measureDropJump } from './drop-jump.mjs';
-import { createMapHandler } from './map-runtime.mjs';
+import { byteRange, createMapHandler } from './map-runtime.mjs';
 
 const production = process.env.JUMP_LAB_MODE === 'production';
 const contact = process.env.JUMP_LAB_PRIVACY_CONTACT?.trim();
@@ -128,9 +128,10 @@ const managementPage = `<!doctype html><html lang="zh-CN"><meta charset="utf-8">
 <div class="card-actions"><a class="primary" href="/coach">教练后台</a><a class="primary" href="/map/admin">点位审核</a>
 <a class="secondary" href="/">返回首页</a></div></main></html>`;
 const ui = readFileSync(new URL('./workflow.js', import.meta.url));
-const casePhotos = new Map([
+const publicAssets = new Map([
   ['/assets/reach-before.jpg', { type: 'image/jpeg', bytes: readFileSync(new URL('./assets/reach-before.jpg', import.meta.url)) }],
   ['/assets/reach-326.png', { type: 'image/png', bytes: readFileSync(new URL('./assets/reach-326.png', import.meta.url)) }],
+  ['/assets/coach-showcase.mp4', { type: 'video/mp4', bytes: readFileSync(new URL('./assets/coach-showcase.mp4', import.meta.url)) }],
 ]);
 const server = http.createServer(async (req,res) => {
   try {
@@ -152,10 +153,20 @@ const server = http.createServer(async (req,res) => {
     if (production && req.headers['x-forwarded-proto'] !== 'https') {
       return answer(res,403,{error:'请使用 HTTPS 地址访问。'});
     }
-    const casePhoto = casePhotos.get(path);
-    if (method === 'GET' && casePhoto) {
-      res.writeHead(200, {'Content-Type': casePhoto.type, 'Content-Length': casePhoto.bytes.length, 'Cache-Control': 'public, max-age=3600'});
-      return res.end(casePhoto.bytes);
+    const asset = publicAssets.get(path);
+    if ((method === 'GET' || method === 'HEAD') && asset) {
+      const headers = {'Content-Type': asset.type, 'Cache-Control': 'public, max-age=3600', 'Accept-Ranges': 'bytes'};
+      const size = asset.bytes.length;
+      const range = byteRange(req.headers.range, size);
+      if (req.headers.range && !range) {
+        res.writeHead(416, {...headers, 'Content-Range': 'bytes */' + size}).end();
+        return;
+      }
+      const end = range ? range.offset + range.length : size;
+      const bytes = range ? asset.bytes.subarray(range.offset, end) : asset.bytes;
+      if (range) headers['Content-Range'] = 'bytes ' + range.offset + '-' + (end - 1) + '/' + size;
+      res.writeHead(range ? 206 : 200, {...headers, 'Content-Length': bytes.length});
+      return res.end(method === 'HEAD' ? undefined : bytes);
     }
     if (method === 'GET' && path === '/api/site') {
       return answer(res,200,{contact:contact || '教练'});
