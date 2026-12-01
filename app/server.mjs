@@ -133,6 +133,10 @@ const publicAssets = new Map([
   ['/assets/reach-326.png', { type: 'image/png', bytes: readFileSync(new URL('./assets/reach-326.png', import.meta.url)) }],
   ['/assets/coach-showcase.mp4', { type: 'video/mp4', bytes: readFileSync(new URL('./assets/coach-showcase.mp4', import.meta.url)) }],
 ]);
+for (let number = 1; number <= 7; number++) {
+  const path = '/assets/online-feedback-' + number + '.webp';
+  publicAssets.set(path, { type: 'image/webp', bytes: readFileSync(new URL('.' + path, import.meta.url)) });
+}
 const server = http.createServer(async (req,res) => {
   try {
     const path = new URL(req.url,'http://localhost').pathname;
