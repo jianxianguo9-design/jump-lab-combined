@@ -1,0 +1,23 @@
+[Unit]
+Description=Jump Lab training and court map
+After=network.target
+
+[Service]
+Type=simple
+User=jump-lab
+Group=jump-lab
+WorkingDirectory=/opt/jump-lab/app
+EnvironmentFile=/etc/jump-lab/site.env
+ExecStart=/usr/bin/env node /opt/jump-lab/app/server.mjs
+Restart=on-failure
+RestartSec=3
+StateDirectory=jump-lab
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

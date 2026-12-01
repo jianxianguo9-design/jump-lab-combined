@@ -1,0 +1,7 @@
+app/map/dist/
+*.db
+*.db-wal
+*.db-shm
+map-media/
+site.env
+*.pem

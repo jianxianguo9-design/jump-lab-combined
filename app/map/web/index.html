@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#191917">
+  <meta name="description" content="查找适合练扣篮的矮筐，上传球场照片，和全国扣友一起实测筐高。">
+  <title>矮筐地图</title>
+  <link rel="stylesheet" href="/map/style.css">
+  <script type="module" src="/map/app.js"></script>
+</head>
+<body>
+  <header class="top"><a class="brand" href="/"><span class="brand-mark" aria-hidden="true">筐</span>弹跳实验室</a>
+    <nav id="nav"><a class="quiet" href="/#online-coaching">训练跟进</a><button class="quiet" id="share">分享</button><button class="quiet" id="mine">我的积分</button><button class="quiet" id="phone-login" hidden>手机号登录</button></nav>
+  </header>
+  <main id="main">
+    <section class="hero">
+      <div class="hero-content">
+        <p class="eyebrow">全国扣友共建</p>
+        <h1>找矮筐，<br>练扣篮<span>。</span></h1>
+        <p>按城市和筐高找球场。身边有矮筐？拍张照片，给下一位扣友留个点。</p>
+        <div class="card-actions"><button class="primary" id="submit-court">＋ 上传矮筐</button>
+          <button class="secondary" id="leaderboard">积分排行榜</button></div>
+        <p class="site-access">地图免费使用，场地收费和预约以现场规则为准。</p>
+      </div>
+      <div class="court-art" aria-hidden="true"><div class="court-line"><i></i></div></div>
+    </section>
+    <section class="explore" aria-labelledby="explore-title">
+      <div class="section-top"><h2 id="explore-title">找球场</h2><span id="result-count"></span></div>
+      <form id="filters" class="filters">
+        <label class="search"><span class="sr-only">搜索球场</span><input name="q" type="search" maxlength="80" placeholder="搜索城市、球场或地址"></label>
+        <label><span class="sr-only">最高筐高</span><select name="height"><option value="">全部筐高</option><option value="270">270 cm 及以下</option><option value="285">285 cm 及以下</option><option value="300">300 cm 及以下</option></select></label>
+        <label><span class="sr-only">核实状态</span><select name="status"><option value="">全部状态</option><option value="verified">已核实</option><option value="pending">待核实</option></select></label>
+        <button class="secondary">搜索</button>
+      </form>
+      <div id="map-panel" class="map-panel" hidden aria-label="球场地图">
+        <div id="map"></div>
+        <div class="map-picker" id="pick" hidden>
+          <p id="pick-status" role="status">缩放到球场附近，点击地图放置图钉。</p>
+          <button type="button" class="secondary" id="pick-cancel">取消</button>
+          <button type="button" class="primary" id="pick-confirm" disabled>确认此位置</button>
+        </div>
+      </div>
+      <p id="map-status" class="map-status" hidden></p>
+      <div id="court-list" class="court-list" aria-live="polite"><p>正在加载球场…</p></div>
+      <button class="secondary more" id="more" hidden>加载更多球场</button>
+    </section>
+  </main>
+  <footer><span>矮筐地图</span><a href="/map/training-notice">训练须知</a><a href="/manage">网站管理</a></footer>
+  <dialog id="dialog"><div class="dialog-header"><h2 id="dialog-title"></h2><button class="close" id="close" aria-label="关闭">×</button></div><div id="dialog-body"></div></dialog>
+  <div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>

@@ -1,0 +1,43 @@
+<section id="coach-admin"><h2>教练后台</h2><p>查看报名、审核计划和学员训练反馈。</p>
+<form id="coach-access"><label>教练访问码<input type="password" name="key" autocomplete="current-password" required></label><button>查看报名</button></form>
+<div class="result" id="coach-status" role="status"></div>
+<div id="coach-desk" hidden><div class="actions"><button id="coach-refresh" class="secondary">刷新报名</button></div>
+<div class="roster" id="coach-list"></div><article class="card" id="coach-record" hidden><h3 id="coach-name"></h3>
+<div id="coach-assessment" class="portal-text"></div><div id="coach-feedback" class="result"></div>
+<div id="coach-rsi" class="rsi-panel" hidden>
+  <h3>跳深视频 · 反应力量分析</h3>
+  <p id="coach-rsi-status" class="result" role="status"></p>
+  <button type="button" class="secondary" id="load-rsi-video">加载学员视频</button>
+  <form id="coach-rsi-form" hidden>
+    <video id="rsi-video" controls playsinline preload="metadata"></video>
+    <p>暂停后按先后顺序标记三个时刻。用播放器定位到动作附近，再用按帧率前后微调。</p>
+    <div class="assessment-fields">
+      <label>原片帧率（fps）<input name="fps" type="number" min="15" max="1000" step="any" placeholder="如 30、120 或 240" required></label>
+      <label>台高（cm，选填）<input name="boxHeight" type="number" min="1" step=".1" placeholder="用于同条件复测"></label>
+    </div>
+    <div class="actions">
+      <button type="button" class="secondary" id="rsi-back">往前微调一帧</button>
+      <button type="button" class="secondary" id="rsi-next">往后微调一帧</button>
+      <output id="rsi-position">0.000 秒</output>
+    </div>
+    <div class="rsi-marks">
+      <label>首次触地（秒）<input name="firstContact" type="number" min="0" step="any" required></label>
+      <button type="button" class="secondary" data-jump-mark="firstContact">标记首次触地</button>
+      <label>再次离地（秒）<input name="takeoff" type="number" min="0" step="any" required></label>
+      <button type="button" class="secondary" data-jump-mark="takeoff">标记再次离地</button>
+      <label>弹起后落地（秒）<input name="landing" type="number" min="0" step="any" required></label>
+      <button type="button" class="secondary" data-jump-mark="landing">标记再次落地</button>
+    </div>
+    <p>如果视频曾调速、脚被遮挡或无法确认触地帧，请先向学员要原片。跳高根据腾空时间估算，屈腿改变落地姿势会影响结果。</p>
+    <label>给学员的训练建议（选填）<textarea name="note" maxlength="600" rows="3" placeholder="例如：下次在相同台高和动作要求下复测，拍清首次触地。"></textarea></label>
+    <div class="actions">
+      <button type="submit" name="rsiMode" value="draft" class="secondary">保存分析草稿</button>
+      <button type="submit" name="rsiMode" value="publish">计算并反馈给学员</button>
+    </div>
+  </form>
+  <div id="coach-rsi-result" class="result" role="status"></div>
+</div>
+<div class="actions"><button id="coach-generate" class="secondary">按报名生成草案</button></div>
+<label>审核并编辑计划<textarea id="coach-draft" rows="16"></textarea></label>
+<div class="actions"><button id="coach-save" class="secondary">保存草案</button><button id="coach-publish">确认交付给学员</button></div></article></div>
+</section>

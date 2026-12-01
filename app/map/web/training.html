@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#191917">
+  <title>训练须知 | 矮筐地图</title>
+  <link rel="stylesheet" href="/map/style.css">
+</head>
+<body>
+  <header class="top"><a class="brand" href="/"><span class="brand-mark" aria-hidden="true">筐</span>弹跳实验室</a></header>
+  <main class="training" aria-labelledby="training-title">
+    <h1 id="training-title">训练须知</h1>
+    <div class="training-warning">
+      <strong>扣篮时严禁抓框。</strong>
+      <p>严禁抓握、悬挂或拉拽篮圈、篮网和篮架。扣篮有摔倒、碰撞和扭伤风险。只有能控制起跳和落地时才尝试。</p>
+    </div>
+    <ol class="training-rules">
+      <li><strong>先考虑身体状况。</strong> 有心脏病、心律失常、高血压、哮喘、糖尿病等疾病，或近期受伤、手术后仍在恢复，请先向医生确认是否适合扣篮这类高强度运动，以及适合的运动强度。医生建议限制运动时，请遵医嘱。</li>
+      <li><strong>出现不适立即停止。</strong> 训练中出现胸痛、胸闷、异常气短、心悸、头晕或快要晕倒时，立即停止并向身边的人求助。出现胸痛、严重呼吸困难或晕厥等紧急情况时，立即联系当地急救。</li>
+      <li><strong>遵守场馆规则，检查器材和地面。</strong> 场地关闭、施工或禁止扣篮时，请勿训练。发现篮圈松动、篮板破损、篮架倾斜、地面湿滑不平或照明不足时，请停止使用并告知场馆管理方。</li>
+      <li><strong>热身后再练，给落地留足空间。</strong> 穿合脚、防滑的运动鞋，循序渐进。助跑和落地区域有人、有球或有障碍物时先等一等。明显疲劳、疼痛或落地失控时停止。建议结伴训练，未成年人应由监护人陪同。</li>
+      <li><strong>和其他球友共用场地。</strong> 有人打球时先沟通，等空筐或按现场规则轮换。结伴训练也请避免长时间独占半场。遇到对抗赛或排队，可以参考点位里的人流反馈，改选空闲时段。</li>
+      <li><strong>篮筐损坏，先停用再报告。</strong> 通知场地方，也可在点位详情提交损坏报告。拍摄时保持安全距离。扣友可以协助联络和留存凭证，维修和恢复开放由场地方安排及验收。</li>
+      <li><strong>核实球场只需安全取证。</strong> 上传者可在场馆允许、条件安全时录制卷尺测量视频。无法安全测量时，可以先估测筐高，或将测量方式选为「未知」，之后再补传。请勿攀爬篮架、踩不稳的物品、试扣或抓框。</li>
+      <li><strong>出发前确认最新场况。</strong> 点位、筐高和开放信息来自扣友提交。「已核实」指点位或筐高信息经核实，不能作为器材或场地安全检查合格的依据。</li>
+    </ol>
+    <form class="training-agree" method="post" action="/map/training-notice">
+      <input type="hidden" name="returnTo" value="{{RETURN_TO}}">
+      <input type="hidden" name="version" value="{{TRAINING_VERSION}}">
+      <label class="training-check"><input id="training-consent" type="checkbox" name="accepted" value="yes" required>
+        <span>我已阅读并理解《训练须知》，会遵守「扣篮时严禁抓框」等安全要求。</span>
+      </label>
+      <button class="primary" id="training-enter" type="submit">确认并进入网站</button>
+    </form>
+  </main>
+  <script>
+    const consent = document.getElementById('training-consent');
+    const enter = document.getElementById('training-enter');
+    function updateEnter() { enter.disabled = !consent.checked; }
+    consent.addEventListener('change', updateEnter);
+    window.addEventListener('pageshow', updateEnter);
+    updateEnter();
+  </script>
+</body>
+</html>

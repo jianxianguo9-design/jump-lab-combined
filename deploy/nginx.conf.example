@@ -1,0 +1,35 @@
+limit_req_zone $binary_remote_addr zone=jump_lab_requests:10m rate=30r/m;
+
+server {
+    listen 80;
+    server_name SITE_DOMAIN;
+    return 301 https://SITE_DOMAIN$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    server_name SITE_DOMAIN;
+    ssl_certificate /etc/jump-lab/tls/fullchain.pem;
+    ssl_certificate_key /etc/jump-lab/tls/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    client_max_body_size 100k;
+    limit_req_status 429;
+
+    proxy_http_version 1.1;
+    proxy_set_header Host SITE_DOMAIN;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-Proto https;
+
+    location ~ ^/(api/student/drop-jump|map/api/(checks|repairs|courts))$ {
+        client_max_body_size 21m;
+        limit_req zone=jump_lab_requests burst=12 nodelay;
+        proxy_read_timeout 100s;
+        proxy_pass http://127.0.0.1:8765;
+    }
+    location ~ ^/(api/|map/api/|map/admin-login$) {
+        limit_req zone=jump_lab_requests burst=20 nodelay;
+        proxy_pass http://127.0.0.1:8765;
+    }
+    location = /healthz { return 404; }
+    location / { proxy_pass http://127.0.0.1:8765; }
+}
