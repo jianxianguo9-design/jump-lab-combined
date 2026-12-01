@@ -1,10 +1,8 @@
-let coachCode = '';
 let studentCode = '';
 let roster = [];
 let currentId = '';
 const show = (id, value) => { el(id).textContent = value; };
 const formatTime = value => new Date(value).toLocaleString('zh-CN');
-const feedbackText = rows => rows.map(row=>formatTime(row.created)+' · '+row.message).join('\n');
 
 async function api(path, {method='GET', code='', data}={}) {
   const headers = code ? {Authorization:'Bearer '+code} : {};
@@ -80,23 +78,34 @@ if (el('privacy-contact')) {
     .catch(() => show('privacy-contact', '教练'));
 }
 const movementScreen = el('movement-screen');
-const assessmentVideo = assessmentForm.elements.assessmentVideo;
-const assessmentVideoConsent = assessmentForm.elements.assessmentVideoConsent;
-function updateAssessmentVideo(allowed) {
-  assessmentVideo.disabled = !allowed;
-  assessmentVideoConsent.disabled = !allowed || !assessmentVideo.files.length;
-  assessmentVideoConsent.required = !assessmentVideoConsent.disabled;
-  show('assessment-rsi-hint',allowed
-    ? '也可以先提交评估，之后用查询码补传。'
-    : '确认没有疼痛或影响训练的伤病史后，可选择视频。');
+const videoInputs = [...assessmentForm.querySelectorAll("[data-test-video]")];
+const videoConsent = assessmentForm.elements.assessmentVideoConsent;
+const retryVideos = el("retry-assessment-videos");
+let pendingVideos = [];
+let uploadToken = "";
+function selectedVideos() {
+  return videoInputs.filter(input => input.files.length).map(input => ({kind:input.dataset.testVideo, file:input.files[0], input}));
 }
-assessmentVideo.addEventListener('change',()=>{
-  assessmentVideoConsent.checked=false;
-  updateScreenAvailability();
+for (const input of videoInputs) input.addEventListener("change", () => {
+  videoConsent.checked = false;
+  videoConsent.required = selectedVideos().length > 0;
 });
+async function uploadAssessmentVideos() {
+  const failed = [];
+  retryVideos.hidden = true;
+  for (const video of pendingVideos) {
+    const label = video.input.closest("label").textContent.trim();
+    show("assessment-upload-status", "正在上传：" + label);
+    try { await uploadAssessmentVideo(video, uploadToken); }
+    catch (error) { failed.push({...video, error:label + "：" + error.message}); }
+  }
+  pendingVideos = failed;
+  retryVideos.hidden = !failed.length;
+  show("assessment-upload-status", failed.length ? failed.map(video => video.error).join("；") : "所选视频已上传给教练。");
+}
+retryVideos.onclick = event => action(event.currentTarget, "assessment-upload-status", uploadAssessmentVideos);
 function updateScreenAvailability() {
   const allowed = canScreen(Object.fromEntries(new FormData(assessmentForm)));
-  updateAssessmentVideo(allowed);
   movementScreen.hidden = !allowed;
   for (const input of movementScreen.querySelectorAll('input')) input.disabled = !allowed;
   show('screening-availability', allowed
@@ -119,39 +128,36 @@ assessmentForm.addEventListener('submit', e => {
     return;
   }
   if (!assessmentSteps.every((_, index) => validateStep(index))) return;
-  const video = assessmentVideo.disabled ? null : assessmentVideo.files[0];
-  if (video && !validDropJumpFile(video)) {
-    show('registration-result','请选择一段不超过 20 MB 的 MP4，或清除文件后先提交评估。');
-    assessmentVideo.focus();
+  const videos = selectedVideos();
+  const invalid = videos.find(video => !validAssessmentVideo(video.file));
+  if (invalid) {
+    setAssessmentStep(1,false);
+    show("registration-result","请选择原速 MP4，每段不超过 20 MB。");
+    invalid.input.focus();
     return;
   }
-  const {studentName,dataConsent,healthConsent,assessmentVideo:ignoredVideo,assessmentVideoConsent:ignoredConsent,...record} =
-    Object.fromEntries(new FormData(assessmentForm));
+  const {studentName,dataConsent,healthConsent,assessmentVideoConsent,...record} = Object.fromEntries(new FormData(assessmentForm));
+  if (videos.some(video => video.kind === "drop-jump") && (record.pain !== "no" || record.history !== "no")) {
+    setAssessmentStep(1,false);
+    show("registration-result","身体状况需先让教练复核。请清除跳深视频，再继续提交其他评估。");
+    return;
+  }
   action(submitAssessment, 'registration-result', async () => {
     back.disabled = true;
     try {
-      const {code} = await api('/api/register', {
-        method: 'POST',
-        data: {name: studentName, assessment: record, dataConsent: dataConsent === 'on', healthConsent: healthConsent === 'on'}
+      const registration = await api("/api/register", {
+        method: "POST",
+        data: {name:studentName, assessment:record, dataConsent:dataConsent==="on", healthConsent:healthConsent==="on"}
       });
-      studentCode = code;
-      el('student-access').elements.code.value = code;
-      el('receipt-code').value = code;
+      uploadToken = registration.uploadToken;
+      pendingVideos = videos;
+      el("receipt-code").value = registration.reference;
       recordAssessment(assessmentForm);
-      show('registration-result', '');
-      el('registration-receipt').hidden = false;
+      show("registration-result", "");
+      el("registration-receipt").hidden = false;
       assessmentForm.hidden = true;
-      el('receipt-heading').focus();
-      if (video) {
-        show('assessment-upload-status','报名已提交，正在处理跳深视频。');
-        try {
-          await uploadDropJump(video,code);
-          show('assessment-upload-status','跳深视频已上传，等待教练反馈。');
-          if (studentCode === code && !el('student-rsi-upload').hidden) showStudent().catch(()=>{});
-        } catch (error) {
-          show('assessment-upload-status','报名已提交。'+error.message+' 你可以用查询码到「我的计划」补传。');
-        }
-      }
+      el("receipt-heading").focus();
+      if (pendingVideos.length) await uploadAssessmentVideos();
     } finally {
       back.disabled = false;
     }
@@ -161,23 +167,18 @@ el('copy-code').onclick = async () => {
   const code = el('receipt-code');
   try {
     await navigator.clipboard.writeText(code.value);
-    show('copy-status', '查询码已复制。');
+    show('copy-status', '报名编号已复制。');
   } catch {
     code.focus();
     code.select();
-    show('copy-status', '查询码已选中，你可以复制。');
+    show('copy-status', '报名编号已选中，你可以复制。');
   }
 };
-el('open-student-plan').onclick = () => {
-  const form = el('student-access');
-  form.requestSubmit(form.querySelector('button'));
-};
-
-function validDropJumpFile(file) {
+function validAssessmentVideo(file) {
   return file && /\.mp4$/i.test(file.name) && file.size > 0 && file.size <= 20 * 1024 * 1024;
 }
-async function uploadDropJump(file, code) {
-  const response = await fetch('/api/student/drop-jump',{
+async function uploadAssessmentVideo({kind,file}, code) {
+  const response = await fetch("/api/assessment/video/"+kind,{
     method:'PUT',
     headers:{Authorization:'Bearer '+code,'Content-Type':'video/mp4','X-Video-Consent':'yes'},
     body:file
@@ -187,32 +188,9 @@ async function uploadDropJump(file, code) {
     throw new Error(result.error || (response.status === 413 ? '视频过大，请换短一些的 MP4。' : '视频上传失败，请重试。'));
   }
 }
-const studentUpload = el('student-rsi-upload');
-studentUpload.onsubmit = e => {
-  e.preventDefault();
-  const {video} = studentUpload.elements;
-  const file = video.files[0];
-  if (!validDropJumpFile(file)) {
-    show('student-rsi-status','请选择一段不超过 20 MB 的 MP4 视频。');
-    return;
-  }
-  if (studentUpload.dataset.uploaded === 'yes' &&
-      !confirm('这段视频会替换已有视频及其分析记录，确认上传？')) return;
-  const code = studentCode;
-  action(e.submitter,'student-rsi-status',async()=>{
-    show('student-rsi-status','正在上传和处理视频，请稍等。');
-    await uploadDropJump(file,code);
-    studentUpload.reset();
-    await showStudent();
-  });
-};
-
 function showStudentVideo(record) {
-  studentUpload.hidden = false;
-  studentUpload.dataset.uploaded = record ? 'yes' : 'no';
   const feedback = record?.feedback;
   el('student-rsi-feedback').hidden = !feedback;
-  show('student-rsi-status',record ? (feedback ? '教练已反馈。' : '视频已收到，等待教练反馈。') : '');
   if (feedback) {
     show('student-rsi-metrics',[
       'RSI（跳高 ÷ 触地时间） '+feedback.rsi.toFixed(2)+' m/s',
@@ -300,9 +278,7 @@ function initCoachVideo() {
     const id = owner;
     const active = record;
     action(e.currentTarget,status,async()=>{
-      const response = await fetch(route(id)+'?revision='+encodeURIComponent(active.revision),{
-        headers:{Authorization:'Bearer '+coachCode}
-      });
+      const response = await fetch(route(id)+"?revision="+encodeURIComponent(active.revision));
       if (!response.ok) {
         const result = await response.json();
         throw new Error(result.error);
@@ -354,7 +330,7 @@ function initCoachVideo() {
     const revision = record.revision;
     const publish = e.submitter?.value === 'publish';
     action(e.submitter,status,async()=>{
-      const {report} = await api(route(id),{method:'PUT',code:coachCode,data:{
+      const {report} = await api(route(id),{method:'PUT',data:{
         firstContact,takeoff,landing,fps,boxHeight:data.boxHeight ? Number(data.boxHeight) : null,revision,note:data.note,publish
       }});
       if (id !== owner || revision !== record?.revision) return;
@@ -372,31 +348,38 @@ async function showStudent() {
   show('student-status',student.name+' · '+student.status);
   show('student-plan',student.plan);
   el('student-plan').hidden=!student.plan;
-  el('student-feedback').hidden=!student.plan;
-  show('student-messages',feedbackText(student.feedback));
   showStudentVideo(student.dropJump);
 }
 el('student-access').onsubmit=e=>{
   e.preventDefault();
   el('student-plan').hidden=true;
-  el('student-feedback').hidden=true;
-  show('student-messages','');
-  studentUpload.hidden=true;
   el('student-rsi-feedback').hidden=true;
-  studentUpload.reset();
   studentCode=e.target.elements.code.value.trim();
   action(e.submitter,'student-status',showStudent);
 };
-el('student-feedback').onsubmit=e=>{
-  e.preventDefault();
-  action(e.submitter,'student-status',async()=>{
-    await api('/api/student/feedback',{method:'POST',code:studentCode,data:{message:e.target.elements.message.value}});
-    e.target.reset();
-    await showStudent();
-    el('student-status').textContent+=' · 反馈已收到';
-  });
-};
-
+const videoLabels = { "arm-swing":"原地摆臂起跳", "hands-on-hips":"原地双手叉腰起跳",
+  sprint:"短距离冲刺", "approach-reach":"助跑摸高" };
+function showAssessmentVideos(record) {
+  const player = el("coach-test-player");
+  player.pause();
+  player.removeAttribute("src");
+  player.load();
+  player.hidden = true;
+  show("coach-test-status",record.videos.length ? "" : "没有其他测试视频。跳深视频在下方查看。");
+  el("coach-test-videos").replaceChildren(...record.videos.map(kind => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "secondary";
+    button.textContent = videoLabels[kind];
+    button.onclick = () => {
+      player.src = "/api/coach/registrations/" + record.id + "/video/" + kind;
+      player.hidden = false;
+      show("coach-test-status",videoLabels[kind]);
+      player.play().catch(()=>{});
+    };
+    return button;
+  }));
+}
 function openRecord(id) {
   const record=roster.find(row=>row.id===id);
   currentId=id;
@@ -406,17 +389,23 @@ function openRecord(id) {
   show('coach-assessment',[assess(a),'目标：'+(a.goal||'待确认'),'训练经历：'+(a.experience||'待补充'),
     '器械：'+a.equipment+' · 每周 '+a.days+' 天 '+a.weekdays,'伤病史：'+({no:'无',yes:'需复核',unknown:'待确认'})[a.history],
     '动作观察：'+(a.movement||'待补充')].join('\n'));
-  show('coach-feedback',record.feedback.length?'训练反馈\n'+feedbackText(record.feedback):'');
+  show("coach-payment-status","报名编号 " + record.id + " · " + (record.paidAt ? "已确认到账 " + formatTime(record.paidAt) : "未确认到账"));
+  show("coach-query-code",record.queryCode ? "计划查询码 " + record.queryCode : "");
+  el("coach-query-code").hidden = !record.queryCode;
+  el("coach-confirm-payment").hidden = !!record.paidAt;
+  const pendingPayment = record.intakeVersion === 1 && !record.paidAt;
+  for (const id of ["coach-draft","coach-generate","coach-save","coach-publish"]) el(id).disabled = pendingPayment;
+  showAssessmentVideos(record);
   showCoachVideo(id,record.dropJump);
   el('coach-draft').value=record.draft || record.plan;
 }
 async function refreshCoach() {
-  roster=await api('/api/coach/registrations',{code:coachCode});
-  show('coach-status','报名 '+roster.length+' 条 · 待审核 '+roster.filter(r=>r.status==='待审核').length+' 条');
+  roster=await api('/api/coach/registrations');
+  show('coach-status','报名 '+roster.length+' 条 · 已确认到账 '+roster.filter(row=>row.paidAt).length+' 条');
   el('coach-list').replaceChildren(...roster.map(row=>{
     const button=document.createElement('button');
     button.className='secondary';
-    button.textContent=row.name+' · '+row.status+' · '+formatTime(row.created);
+    button.textContent=row.name+' · '+(row.paidAt?'已付款 · ':'待核对到账 · ')+row.status+' · '+formatTime(row.created);
     button.onclick=()=>openRecord(row.id);
     return button;
   }));
@@ -424,13 +413,21 @@ async function refreshCoach() {
   if(currentId && roster.some(row=>row.id===currentId)) openRecord(currentId);
 }
 if (el('coach-access')) {
-el('coach-access').onsubmit=e=>{
-  e.preventDefault();
-  coachCode=e.target.elements.key.value.trim();
-  currentId='';
-  el('coach-desk').hidden=true;
-  el('coach-record').hidden=true;
-  action(e.submitter,'coach-status',refreshCoach);
+refreshCoach().then(() => { el("coach-access").hidden = true; }).catch(error => {
+  const state = new URLSearchParams(location.search).get("login");
+  if (state === "denied") show("coach-status","Google 登录未通过，请使用授权账号重新登录。");
+  else if (state === "failed") show("coach-status","暂时无法连接 Google，请稍后重试。");
+  else api("/api/site").then(site => {
+    if (!site.coachLogin) show("coach-status","等站点完成 Google 登录配置后，才能进入教练后台。");
+  }).catch(()=>show("coach-status",error.message));
+});
+el("coach-test-player").onerror = () => show("coach-test-status","视频无法加载。请确认教练登录仍然有效。");
+el("coach-confirm-payment").onclick = event => {
+  if (!confirm("已核对这笔款实际到账，确认生成此学员的计划查询码？")) return;
+  action(event.currentTarget,"coach-status",async () => {
+    await api("/api/coach/registrations/"+currentId+"/payment",{method:"POST",data:{confirmed:true}});
+    await refreshCoach();
+  });
 };
 el('coach-refresh').onclick=e=>action(e.currentTarget,'coach-status',refreshCoach);
 el('coach-generate').onclick=()=>{
@@ -449,7 +446,7 @@ el('coach-generate').onclick=()=>{
   }
 };
 async function savePlan(publish) {
-  await api('/api/coach/registrations/'+currentId,{method:'PUT',code:coachCode,data:{draft:el('coach-draft').value,publish}});
+  await api('/api/coach/registrations/'+currentId,{method:'PUT',data:{draft:el('coach-draft').value,publish}});
   await refreshCoach();
   el('coach-status').textContent+=publish?' · 计划已交付':' · 草案已保存';
 }

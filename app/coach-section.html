@@ -1,9 +1,15 @@
-<section id="coach-admin"><h2>教练后台</h2><p>查看报名、审核计划和学员训练反馈。</p>
-<form id="coach-access"><label>教练访问码<input type="password" name="key" autocomplete="current-password" required></label><button>查看报名</button></form>
+<section id="coach-admin"><h2>教练后台</h2><p>查看学员评估和测试视频、核对到账并交付计划。</p>
+<div class="actions" id="coach-access"><a class="button" href="/coach/google" id="coach-google-login">用 Google 登录</a></div>
 <div class="result" id="coach-status" role="status"></div>
-<div id="coach-desk" hidden><div class="actions"><button id="coach-refresh" class="secondary">刷新报名</button></div>
+<div id="coach-desk" hidden><div class="actions"><button id="coach-refresh" class="secondary">刷新报名</button><form action="/coach/logout" method="post"><button type="submit" class="secondary">退出登录</button></form></div>
 <div class="roster" id="coach-list"></div><article class="card" id="coach-record" hidden><h3 id="coach-name"></h3>
-<div id="coach-assessment" class="portal-text"></div><div id="coach-feedback" class="result"></div>
+<div id="coach-assessment" class="portal-text"></div>
+<h3>到账与计划查询码</h3><p id="coach-payment-status" class="portal-text"></p>
+<p id="coach-query-code" class="portal-text" hidden></p>
+<div class="actions"><button id="coach-confirm-payment" type="button">确认到账并生成查询码</button></div>
+<h3>学员测试视频</h3><div id="coach-test-videos" class="actions"></div>
+<video id="coach-test-player" controls playsinline preload="none" hidden></video>
+<p id="coach-test-status" class="result" role="status"></p>
 <div id="coach-rsi" class="rsi-panel" hidden>
   <h3>跳深视频 · 反应力量分析</h3>
   <p id="coach-rsi-status" class="result" role="status"></p>

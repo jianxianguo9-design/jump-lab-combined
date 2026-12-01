@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 import { once } from 'node:events';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -13,10 +13,14 @@ const port = Number(process.env.JUMP_LAB_SMOKE_PORT || 18765);
 const origin = 'http://127.0.0.1:' + port;
 const publicOrigin = 'https://jump-lab.example';
 const coachKey = 'test-only-coach-key-for-combined-site';
+const googleCoachEmail = 'coach@example.test';
+const googleCoachSub = 'test-coach-google-subject';
 const server = spawn(process.execPath, [fileURLToPath(new URL('../app/server.mjs', import.meta.url))], {
   env: { ...process.env, JUMP_LAB_DB: join(folder, 'training.db'), JUMP_LAB_PORT: String(port),
     JUMP_LAB_MODE: 'production', JUMP_LAB_COACH_KEY: coachKey, JUMP_LAB_PRIVACY_CONTACT: 'test@example.org',
     PHONE_LOGIN_ENABLED: '0', JUMP_LAB_PUBLIC_ORIGIN: publicOrigin, MAP_SITE_SECRET: 'test-only-map-secret-not-for-real-deployments',
+    JUMP_LAB_FFMPEG: '', GOOGLE_COACH_CLIENT_ID: 'test-client', GOOGLE_COACH_CLIENT_SECRET: 'test-secret',
+    GOOGLE_COACH_EMAIL: googleCoachEmail, GOOGLE_COACH_SUB: googleCoachSub,
     JUMP_LAB_ICP_NUMBER: '京ICP备12345678号-1', JUMP_LAB_PUBLIC_SECURITY_NUMBER: '11000000000000' },
   stdio: ['ignore', 'pipe', 'inherit'],
 });
@@ -46,23 +50,62 @@ try {
   assert.equal(previousTrainingPage.headers.get('location'), '/#online-coaching');
   assert.match(await (await call('/manage')).text(), /\/map\/admin/);
   assert.equal((await call('/api/coach/registrations')).status, 401);
+  assert.equal((await call('/api/coach/registrations', { headers: { Authorization: 'Bearer ' + coachKey } })).status, 401);
+  const googleStart = await call('/coach/google');
+  assert.equal(googleStart.status, 303);
+  const login = new URL(googleStart.headers.get('location'));
+  assert.equal(login.hostname, 'accounts.google.com');
+  assert.equal(login.searchParams.get('code_challenge_method'), 'S256');
+  assert.equal((await call('/coach/google/callback?state=invalid&code=test', using({}, cookie(googleStart))))
+    .headers.get('location'), '/coach?login=denied');
   const registration = await call('/api/register', body({
     name: '测试学员', dataConsent: true, healthConsent: true,
     assessment: { reach: 220, standing: 265, days: '3', equipment: '自重', pain: 'no', history: 'no' },
   }));
   assert.equal(registration.status, 201);
-  const { code } = await registration.json();
-  const student = { Authorization: 'Bearer ' + code };
-  const coach = { Authorization: 'Bearer ' + coachKey };
+  const { uploadToken, reference, code } = await registration.json();
+  assert.equal(code, undefined);
+  assert.equal((await call('/api/student', { headers: { Authorization: 'Bearer ' + uploadToken } })).status, 401);
+  assert.equal((await call('/api/student', { headers: { Authorization: 'Bearer ' + reference } })).status, 401);
+  const sessionPayload = Buffer.from(JSON.stringify({ sub:googleCoachSub, email:googleCoachEmail,
+    expires:Math.floor(Date.now()/1000)+600 })).toString('base64url');
+  const signature = createHmac('sha256',coachKey).update('__Host-jl-coach:' + sessionPayload).digest('hex');
+  const coach = { Cookie: '__Host-jl-coach=' + sessionPayload + '.' + signature };
+  const testVideo = Buffer.from('0000ftypisomdata0000000');
+  for (const kind of ['arm-swing','hands-on-hips','drop-jump','sprint','approach-reach']) {
+    const uploaded = await call('/api/assessment/video/' + kind, { method:'PUT',
+      headers:{Authorization:'Bearer '+uploadToken,'X-Video-Consent':'yes'}, body:testVideo });
+    assert.equal(uploaded.status,201);
+  }
   const registrations = await (await call('/api/coach/registrations', { headers: coach })).json();
   assert.equal(registrations.length, 1);
+  assert.equal(registrations[0].id,reference);
+  assert.equal(registrations[0].queryCode,null);
+  assert.deepEqual(registrations[0].videos,['approach-reach','arm-swing','hands-on-hips','sprint']);
+  assert.ok(registrations[0].dropJump?.revision);
+  const videoPathCoach = '/api/coach/registrations/' + reference + '/video/sprint';
+  assert.equal((await call(videoPathCoach)).status,401);
+  const selectedClip = await call(videoPathCoach,{headers:{...coach,Range:'bytes=0-7'}});
+  assert.equal(selectedClip.status,206);
+  assert.equal(selectedClip.headers.get('cache-control'),'private, no-store');
   const plan = body({ draft: '测试训练计划', publish: true });
-  assert.equal((await call('/api/coach/registrations/' + registrations[0].id, {
+  const publish = () => call('/api/coach/registrations/' + reference, {
     ...plan, method: 'PUT', headers: { ...plan.headers, ...coach },
-  })).status, 200);
+  });
+  assert.equal((await publish()).status,409);
+  const payment = body({ confirmed:true });
+  const confirmPayment = () => call('/api/coach/registrations/' + reference + '/payment', {
+    ...payment, headers:{...payment.headers,...coach},
+  });
+  const paid = await (await confirmPayment()).json();
+  assert.match(paid.queryCode,/^[\w-]{24}$/);
+  assert.equal((await (await confirmPayment()).json()).queryCode,paid.queryCode);
+  const student = { Authorization: 'Bearer ' + paid.queryCode };
+  assert.equal((await publish()).status,200);
   const studentView = await (await call('/api/student', { headers: student })).json();
   assert.equal(studentView.plan, '测试训练计划');
   assert.equal('assessment' in studentView, false);
+  assert.equal((await call('/api/student/feedback',{...body({message:'test'}),headers:student})).status,404);
 
   assert.match(await (await call('/map/')).text(), /扣篮时严禁抓框/);
   assert.equal((await call('/map/api/courts')).status, 403);

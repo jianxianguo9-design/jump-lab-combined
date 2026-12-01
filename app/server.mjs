@@ -1,11 +1,12 @@
 import http from 'node:http';
 import { DatabaseSync } from 'node:sqlite';
-import { randomBytes, randomUUID, createHash, timingSafeEqual } from 'node:crypto';
+import { randomBytes, randomUUID, createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { maxVideoBytes, playableMp4, measureDropJump } from './drop-jump.mjs';
 import { byteRange, createMapHandler } from './map-runtime.mjs';
+import { coachAuth } from './coach-auth.mjs';
 
 const production = process.env.JUMP_LAB_MODE === 'production';
 const contact = process.env.JUMP_LAB_PRIVACY_CONTACT?.trim();
@@ -32,12 +33,24 @@ CREATE TABLE IF NOT EXISTS drop_jump_videos (
   registration TEXT PRIMARY KEY REFERENCES registrations(id),
   revision TEXT NOT NULL, created TEXT NOT NULL, media BLOB NOT NULL, result TEXT NOT NULL DEFAULT ''
 );
+CREATE TABLE IF NOT EXISTS assessment_videos (
+  registration TEXT NOT NULL REFERENCES registrations(id),
+  kind TEXT NOT NULL, created TEXT NOT NULL, media BLOB NOT NULL,
+  PRIMARY KEY(registration,kind)
+);
 `);
+const registrationColumns = db.prepare('PRAGMA table_info(registrations)').all();
+for (const [name, type] of [['intake_version', 'INTEGER NOT NULL DEFAULT 0'], ['paid_at', 'TEXT'], ['query_code', 'TEXT']]) {
+  if (!registrationColumns.some(column => column.name === name)) db.exec('ALTER TABLE registrations ADD COLUMN ' + name + ' ' + type);
+}
+db.exec('CREATE UNIQUE INDEX IF NOT EXISTS registrations_query_code ON registrations(query_code)');
+const assessmentVideoKinds = new Set(['arm-swing', 'hands-on-hips', 'drop-jump', 'sprint', 'approach-reach']);
 const digest = value => createHash('sha256').update(value).digest();
 const supplied = configuredKey;
 const saved = db.prepare("SELECT value FROM settings WHERE key='coach'").get();
 const coachKey = supplied || saved?.value || randomBytes(18).toString('base64url');
 if (!saved && !supplied) db.prepare("INSERT INTO settings VALUES ('coach',?)").run(coachKey);
+const coachLogin = coachAuth(coachKey);
 const mapHandler = await createMapHandler({
   dbPath: join(dirname(trainingDbPath), 'map.db'), mediaPath: join(dirname(trainingDbPath), 'map-media'),
   coachKey, production,
@@ -46,12 +59,20 @@ const mapHandler = await createMapHandler({
 function credentials(req) {
   return (req.headers.authorization || '').replace(/^Bearer /, '');
 }
-function isCoach(req) {
-  return timingSafeEqual(digest(credentials(req)), digest(coachKey));
-}
 function answer(res, code, value) {
   res.writeHead(code, {'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});
   res.end(JSON.stringify(value));
+}
+function serveMedia(req, res, bytes, type, cache) {
+  const headers = {'Content-Type': type, 'Cache-Control': cache, 'Accept-Ranges': 'bytes'};
+  const size = bytes.length;
+  const range = byteRange(req.headers.range, size);
+  if (req.headers.range && !range) return res.writeHead(416, {...headers, 'Content-Range': 'bytes */' + size}).end();
+  const end = range ? range.offset + range.length : size;
+  const part = range ? bytes.subarray(range.offset, end) : bytes;
+  if (range) headers['Content-Range'] = 'bytes ' + range.offset + '-' + (end - 1) + '/' + size;
+  res.writeHead(range ? 206 : 200, {...headers, 'Content-Length': part.length});
+  return res.end(req.method === 'HEAD' ? undefined : part);
 }
 async function readBytes(req, limit) {
   const tooLarge = () => Object.assign(new Error('文件或提交内容过大。'),{status:413});
@@ -110,7 +131,6 @@ function dropJumpSummary(id) {
   const row = db.prepare('SELECT revision,created,result FROM drop_jump_videos WHERE registration=?').get(id);
   return row ? {revision:row.revision,created:row.created,report:row.result ? JSON.parse(row.result) : null} : null;
 }
-const messages = id => db.prepare('SELECT created,message FROM feedback WHERE registration=? ORDER BY id').all(id);
 const icp = process.env.JUMP_LAB_ICP_NUMBER?.trim();
 const publicSecurityNumber = process.env.JUMP_LAB_PUBLIC_SECURITY_NUMBER?.trim();
 const filingLinks = [
@@ -157,23 +177,18 @@ const server = http.createServer(async (req,res) => {
     if (production && req.headers['x-forwarded-proto'] !== 'https') {
       return answer(res,403,{error:'请使用 HTTPS 地址访问。'});
     }
+    if (method === 'GET' && path === '/coach/google') return coachLogin.start(res);
+    if (method === 'GET' && path === '/coach/google/callback') {
+      return await coachLogin.callback(req, res, new URL(req.url, 'http://localhost').searchParams);
+    }
+    const expectedOrigin = process.env.JUMP_LAB_PUBLIC_ORIGIN || 'http://' + req.headers.host;
+    if (method === 'POST' && path === '/coach/logout' && req.headers.origin === expectedOrigin) return coachLogin.logout(res);
     const asset = publicAssets.get(path);
     if ((method === 'GET' || method === 'HEAD') && asset) {
-      const headers = {'Content-Type': asset.type, 'Cache-Control': 'public, max-age=3600', 'Accept-Ranges': 'bytes'};
-      const size = asset.bytes.length;
-      const range = byteRange(req.headers.range, size);
-      if (req.headers.range && !range) {
-        res.writeHead(416, {...headers, 'Content-Range': 'bytes */' + size}).end();
-        return;
-      }
-      const end = range ? range.offset + range.length : size;
-      const bytes = range ? asset.bytes.subarray(range.offset, end) : asset.bytes;
-      if (range) headers['Content-Range'] = 'bytes ' + range.offset + '-' + (end - 1) + '/' + size;
-      res.writeHead(range ? 206 : 200, {...headers, 'Content-Length': bytes.length});
-      return res.end(method === 'HEAD' ? undefined : bytes);
+      return serveMedia(req,res,asset.bytes,asset.type,'public, max-age=3600');
     }
     if (method === 'GET' && path === '/api/site') {
-      return answer(res,200,{contact:contact || '教练'});
+      return answer(res,200,{contact:contact || '教练',coachLogin:coachLogin.ready});
     }
     if (method === 'GET' && path === '/training') {
       res.writeHead(302, { Location: '/#online-coaching' });
@@ -189,15 +204,56 @@ const server = http.createServer(async (req,res) => {
       if (!record) return answer(res,400,{error:'请核对称呼、评估数据和训练选项。'});
       const id = randomUUID();
       const code = randomBytes(18).toString('base64url');
-      db.prepare('INSERT INTO registrations(id,token,created,name,assessment) VALUES (?,?,?,?,?)')
+      db.prepare('INSERT INTO registrations(id,token,created,name,assessment,intake_version) VALUES (?,?,?,?,?,1)')
         .run(id,digest(code).toString('hex'),new Date().toISOString(),record.name,JSON.stringify(record.assessment));
-      return answer(res,201,{code});
+      return answer(res,201,{uploadToken:code, reference:id});
+    }
+    const uploadMatch = path.match(/^\/api\/assessment\/video\/([a-z-]+)$/);
+    if (method === 'PUT' && uploadMatch && assessmentVideoKinds.has(uploadMatch[1])) {
+      const registration = db.prepare('SELECT id, assessment FROM registrations WHERE token=? AND intake_version=1')
+        .get(digest(credentials(req)).toString('hex'));
+      if (!registration) return answer(res,401,{error:'报名上传凭证无效。'});
+      if (req.headers['x-video-consent'] !== 'yes') return answer(res,400,{error:'请确认允许教练查看评估视频。'});
+      const kind = uploadMatch[1];
+      const assessment = JSON.parse(registration.assessment);
+      if (kind === 'drop-jump' && (assessment.pain !== 'no' || assessment.history !== 'no')) {
+        return answer(res,400,{error:'暂不接收跳深视频，请先让教练复核身体情况。'});
+      }
+      const media = await playableMp4(await readBytes(req,maxVideoBytes));
+      const created = new Date().toISOString();
+      const statements = kind === 'drop-jump'
+        ? db.prepare("INSERT INTO drop_jump_videos(registration,revision,created,media,result) VALUES (?,?,?,?,'') ON CONFLICT(registration) DO NOTHING")
+          .run(registration.id,randomUUID(),created,media)
+        : db.prepare('INSERT INTO assessment_videos(registration,kind,created,media) VALUES (?,?,?,?) ON CONFLICT(registration,kind) DO NOTHING')
+          .run(registration.id,kind,created,media);
+      return answer(res,statements.changes ? 201 : 200,{received:true});
     }
     if (path.startsWith('/api/coach/')) {
-      if (!isCoach(req)) return answer(res,401,{error:'教练访问码不正确。'});
+      if (!coachLogin.authorized(req)) return answer(res,401,{error:'请使用授权的 Google 教练账号登录。'});
+      if (method !== 'GET' && method !== 'HEAD' && req.headers.origin !== expectedOrigin) return answer(res,403,{error:'请从教练后台提交。'});
       if (method === 'GET' && path === '/api/coach/registrations') {
-        const rows = db.prepare('SELECT id,created,name,assessment,draft,plan,status FROM registrations ORDER BY created DESC').all();
-        return answer(res,200,rows.map(row=>({...row,assessment:JSON.parse(row.assessment),feedback:messages(row.id),dropJump:dropJumpSummary(row.id)})));
+        const rows = db.prepare(`SELECT id,created,name,assessment,draft,plan,status,
+          paid_at AS paidAt,query_code AS queryCode,intake_version AS intakeVersion
+          FROM registrations ORDER BY created DESC`).all();
+        const videos = db.prepare('SELECT kind FROM assessment_videos WHERE registration=? ORDER BY kind');
+        return answer(res,200,rows.map(row=>({...row,assessment:JSON.parse(row.assessment),
+          videos:videos.all(row.id).map(({kind})=>kind), dropJump:dropJumpSummary(row.id)})));
+      }
+      const recordRoute = path.match(/^\/api\/coach\/registrations\/([0-9a-f-]+)\/payment$/);
+      if (method === 'POST' && recordRoute) {
+        if ((await body(req))?.confirmed !== true) return answer(res,400,{error:'请确认已核对真实到账。'});
+        const id = recordRoute[1];
+        db.prepare('UPDATE registrations SET paid_at=?,query_code=? WHERE id=? AND paid_at IS NULL')
+          .run(new Date().toISOString(),randomBytes(18).toString('base64url'),id);
+        const row = db.prepare('SELECT paid_at AS paidAt,query_code AS queryCode FROM registrations WHERE id=?').get(id);
+        return answer(res,row?200:404,row||{error:'找不到该报名。'});
+      }
+      const videoRoute = path.match(/^\/api\/coach\/registrations\/([0-9a-f-]+)\/video\/([a-z-]+)$/);
+      if ((method === 'GET' || method === 'HEAD') && videoRoute && assessmentVideoKinds.has(videoRoute[2])) {
+        const video = db.prepare('SELECT media FROM assessment_videos WHERE registration=? AND kind=?')
+          .get(videoRoute[1],videoRoute[2]);
+        if (!video) return answer(res,404,{error:'未收到该视频。'});
+        return serveMedia(req,res,Buffer.from(video.media),'video/mp4','private, no-store');
       }
       const dropJumpRoute = path.match(/^\/api\/coach\/registrations\/([0-9a-f-]+)\/drop-jump$/);
       if (dropJumpRoute && method === 'GET') {
@@ -232,15 +288,21 @@ const server = http.createServer(async (req,res) => {
         const draft = short(input?.draft,30000);
         if (!draft) return answer(res,400,{error:'请填写计划内容。'});
         const row = input.publish === true
-          ? db.prepare("UPDATE registrations SET draft=?,plan=?,status='已交付' WHERE id=? RETURNING id").get(draft,draft,route[1])
-          : db.prepare('UPDATE registrations SET draft=? WHERE id=? RETURNING id').get(draft,route[1]);
+          ? db.prepare("UPDATE registrations SET draft=?,plan=?,status='已交付' WHERE id=? AND (intake_version=0 OR paid_at IS NOT NULL) RETURNING id").get(draft,draft,route[1])
+          : db.prepare('UPDATE registrations SET draft=? WHERE id=? AND (intake_version=0 OR paid_at IS NOT NULL) RETURNING id').get(draft,route[1]);
+        if (!row && db.prepare('SELECT 1 FROM registrations WHERE id=?').get(route[1])) {
+          return answer(res,409,{error:'请先核对到账并发放计划查询码。'});
+        }
         return answer(res,row?200:404,row?{ok:true}:{error:'找不到该报名。'});
       }
     }
-    if (path === '/api/student' || path === '/api/student/feedback' || path === '/api/student/drop-jump') {
-      const row = db.prepare('SELECT id,name,status,plan FROM registrations WHERE token=?').get(digest(credentials(req)).toString('hex'));
+    if (path === '/api/student' || path === '/api/student/drop-jump') {
+      const code = credentials(req);
+      const row = db.prepare(`SELECT id,name,status,plan,intake_version FROM registrations
+        WHERE (query_code=? AND paid_at IS NOT NULL) OR (intake_version=0 AND token=?)`).get(code,digest(code).toString('hex'));
       if (!row) return answer(res,401,{error:'学员查询码不正确。'});
       if (method === 'PUT' && path === '/api/student/drop-jump') {
+        if (row.intake_version !== 0) return answer(res,405,{error:'请在评估阶段上传测试视频。'});
         if (req.headers['x-video-consent'] !== 'yes') return answer(res,400,{error:'请确认允许教练使用此视频进行训练评估。'});
         const bytes = await readBytes(req,maxVideoBytes);
         const media = await playableMp4(bytes);
@@ -251,14 +313,7 @@ const server = http.createServer(async (req,res) => {
       }
       if (method === 'GET' && path === '/api/student') {
         const dropJump = dropJumpSummary(row.id);
-        return answer(res,200,{name:row.name,status:row.status,plan:row.plan,feedback:messages(row.id),dropJump:dropJump ? {created:dropJump.created,feedback:dropJump.report?.published ?? null} : null});
-      }
-      if (method === 'POST' && path === '/api/student/feedback') {
-        if (!row.plan) return answer(res,409,{error:'计划交付后可以提交训练反馈。'});
-        const message = short((await body(req))?.message,1500);
-        if (!message) return answer(res,400,{error:'请填写训练反馈。'});
-        db.prepare('INSERT INTO feedback(registration,created,message) VALUES (?,?,?)').run(row.id,new Date().toISOString(),message);
-        return answer(res,201,{ok:true});
+        return answer(res,200,{name:row.name,status:row.status,plan:row.plan,dropJump:dropJump ? {created:dropJump.created,feedback:dropJump.report?.published ?? null} : null});
       }
     }
     return answer(res,404,{error:'页面不存在。'});

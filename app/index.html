@@ -46,6 +46,7 @@ small { font-size: 14px; }
 .hero .actions { margin-top: 24px; }
 .hero-terms { display: inline-block; color: var(--muted); }
 #coach-showcase video { display: block; width: min(100%, 420px); height: auto; aspect-ratio: 3 / 4; margin: 18px auto 0; border-radius: 12px; background: #0d0c0b; }
+#coach-test-player { width: min(100%, 390px); max-height: 65vh; background: #0d0c0b; margin-top: 12px; }
 .hero-terms p { margin-top: 7px; font-size: 14px; max-width: 42em; }
 .button, button { display: inline-flex; align-items: center; justify-content: center; min-height: 45px; padding: 10px 17px; border: 1px solid transparent; border-radius: 8px; background: var(--orange); color: #1b130f; font-family: inherit; font-size: 16px; font-weight: 750; line-height: 1.35; cursor: pointer; }
 .button:hover, button:hover { background: #ff9567; }
@@ -239,7 +240,7 @@ body > footer { display: flex; justify-content: space-between; flex-wrap: wrap; 
   </div>
   <ol class="service-steps">
     <li><h4>先定计划，再开始练</h4><p>我先看你的评估、训练目标和器械条件，审核训练日程、动作和负荷。计划在网站交付，正式训练开始后，我会邀请你进专属微信训练群。</p></li>
-    <li><h4>练完记录，关键动作拍视频</h4><p>在网站记录实际完成的组次、负荷、疲劳和不适。需要看动作时，把能拍到完整助跑、起跳和落地的短视频发到专属微信训练群。</p></li>
+    <li><h4>练完记录，关键动作拍视频</h4><p>在专属微信训练群反馈实际完成的组次、负荷、疲劳和不适。需要看动作时，也在群里发能拍到完整助跑、起跳和落地的短视频。</p></li>
     <li><h4>看视频，给下一次训练的改法</h4><p>我会看你每次力量训练视频里每一组动作的速度变化和完成质量，判断当前训练强度是否合适，指出需要改进的动作细节。跳跃训练则重点看助跑节奏、摆臂、起跳和落地。</p></li>
     <li><h4>看反馈和复测，调整训练</h4><p>结合动作质量、疲劳和恢复情况，决定要不要增加助跑步数或调整训练量。首月按约定条件复测摸高，确定下一阶段重点。计划发出后，我会继续跟进你的训练情况，及时根据反馈调整训练计划。</p></li>
   </ol>
@@ -248,7 +249,7 @@ body > footer { display: flex; justify-content: space-between; flex-wrap: wrap; 
   <div class="assessment-layout">
     <div class="assessment-aside">
       <h2>免费弹跳评估</h2>
-      <p>先填已测过的数据，再告诉我你的训练条件。提交后你会拿到查询码，可以回网站查审核状态。</p>
+      <p>先填摸高数据，再提交已有测试视频和训练情况。提交后请把报名编号发给教练，确认到账后教练会发放计划查询码。</p>
       <details class="measurement">
         <summary>站立、原地、助跑摸高怎么区分？</summary>
         <dl><dt>站立摸高</dt><dd>双脚不离地，单手向上伸到最高点。</dd>
@@ -259,7 +260,7 @@ body > footer { display: flex; justify-content: space-between; flex-wrap: wrap; 
     </div>
     <div class="form-shell">
       <form id="assessmentForm">
-        <ol class="steps" aria-label="评估进度" hidden><li>摸高数据</li><li>训练条件</li><li>身体与动作</li></ol>
+        <ol class="steps" aria-label="评估进度" hidden><li>摸高数据</li><li>测试视频</li><li>训练条件</li><li>身体与动作</li></ol>
         <fieldset class="assessment-step">
           <legend tabindex="-1">摸高数据</legend><p class="step-note">称呼、站立摸高和原地摸高必填，其他数据有记录再填。</p>
           <div class="assessment-fields">
@@ -270,6 +271,19 @@ body > footer { display: flex; justify-content: space-between; flex-wrap: wrap; 
             <label>体重（kg，选填）<input name="weight" type="number" min="25" max="300" step=".1" inputmode="decimal"></label>
             <label class="wide">深蹲 1RM（kg，选填）<input name="squat" type="number" min="1" max="550" step=".1" inputmode="decimal" placeholder="有近期记录再填"></label>
           </div>
+        </fieldset>
+        <fieldset class="assessment-step">
+          <legend tabindex="-1">测试视频</legend>
+          <p class="step-note">请充分热身后再测试，在平整、防滑、有足够空间的场地拍摄。有疼痛、不适或动作失控时停止。已有视频可以按项目上传，每段原速 MP4 最大 20 MB。</p>
+          <div class="assessment-fields">
+            <label>原地摆臂起跳<input type="file" data-test-video="arm-swing" accept="video/mp4,.mp4"></label>
+            <label>原地双手叉腰起跳<input type="file" data-test-video="hands-on-hips" accept="video/mp4,.mp4"></label>
+            <label>短距离冲刺<input type="file" data-test-video="sprint" accept="video/mp4,.mp4"></label>
+            <label>助跑摸高<input type="file" data-test-video="approach-reach" accept="video/mp4,.mp4"></label>
+            <label class="wide">跌落跳（跳深，选做）<input type="file" data-test-video="drop-jump" accept="video/mp4,.mp4"></label>
+          </div>
+          <p class="step-note">跳深用侧面机位拍清双脚、地面和落地。台高由教练结合经验和落地能力确认，熟练者可在教练确认后使用略高于膝盖的稳固台面。第一次测可按教练指导降低台高，也可以跳过。</p>
+          <label class="rsi-consent"><input type="checkbox" name="assessmentVideoConsent"> 我有权提交所选视频，同意授权教练仅用于本次评估。</label>
         </fieldset>
         <fieldset class="assessment-step">
           <legend tabindex="-1">训练条件</legend><p class="step-note">按你平时能用的器械和能坚持的时间填写。</p>
@@ -317,15 +331,7 @@ body > footer { display: flex; justify-content: space-between; flex-wrap: wrap; 
   </div>
   <p>次数是本站用于复测的动作目标。报告会结合摸高、现有力量记录和教练的动作观察给出训练线索。</p>
 </details>
-<div id="assessment-rsi" class="assessment-rsi">
-  <h4>跳深视频评估反应力量（RSI） <small>选填</small></h4>
-  <p>有跳深经验且动作无痛时，可随评估提交已有视频。教练核对触地和离地时刻后，你可以用查询码回来查看结果和训练建议。</p>
-  <p>拍清脚和地面，用固定侧面机位，保留从首次触地到弹起后落地的一次完整动作。上传原速 MP4，最大 20 MB。</p>
-  <label>选择跳深视频<input type="file" name="assessmentVideo" accept="video/mp4,.mp4" disabled></label>
-  <label class="rsi-consent"><input type="checkbox" name="assessmentVideoConsent" disabled> 我有权提交这段视频，同意供教练评估本次训练。</label>
-  <p id="assessment-rsi-hint">确认没有疼痛或影响训练的伤病史后，可选择视频。</p>
-</div>
-          <div class="registration-consent"><details><summary>报名信息使用说明</summary><p>本网站使用你提交的称呼、训练数据与反馈完成评估、教练审核和计划交付。伤病相关选项用于判断是否需要人工复核。请只填写与你本人训练相关的信息，避免提交他人的信息、身份证号或病历。有关查阅、更正或删除报名信息，请联系 <span id="privacy-contact"></span>。</p></details><label><input type="checkbox" name="dataConsent" required> 我已阅读上述说明，同意提交我的报名和训练信息。</label><label><input type="checkbox" name="healthConsent" required> 我单独同意为训练评估使用我选择填写的疼痛和伤病相关选项。</label></div>
+          <div class="registration-consent"><details><summary>报名信息使用说明</summary><p>本网站使用你提交的称呼、训练数据与授权视频完成评估、教练审核和计划交付。伤病相关选项用于判断是否需要人工复核。请只填写与你本人训练相关的信息，避免提交他人的信息、身份证号或病历。有关查阅、更正或删除报名信息，请联系 <span id="privacy-contact"></span>。</p></details><label><input type="checkbox" name="dataConsent" required> 我已阅读上述说明，同意提交我的报名和训练信息。</label><label><input type="checkbox" name="healthConsent" required> 我单独同意为训练评估使用我选择填写的疼痛和伤病相关选项。</label></div>
         </fieldset>
         <div class="actions">
           <button type="button" class="secondary" id="assessment-back" hidden>上一步</button>
@@ -336,9 +342,9 @@ body > footer { display: flex; justify-content: space-between; flex-wrap: wrap; 
       <p id="registration-result" class="result" role="status"></p>
       <div class="registration-receipt" id="registration-receipt" hidden>
         <h3 id="receipt-heading" tabindex="-1">报名已提交</h3>
-        <p>请保存查询码。用它查看审核状态和交付后的训练计划。</p>
-        <label>学员查询码<input id="receipt-code" readonly spellcheck="false"></label>
-        <div class="actions"><button class="secondary" type="button" id="copy-code">复制查询码</button><a class="button" href="#student-portal" id="open-student-plan">查看报名状态</a><a href="#assessmentResult" class="button secondary">看短板线索</a></div>
+        <p>请把报名编号发给教练对接。教练确认实际到账后，会单独发给你计划查询码。</p>
+        <label>报名编号<input id="receipt-code" readonly spellcheck="false"></label>
+        <div class="actions"><button class="secondary" type="button" id="copy-code">复制报名编号</button><button class="secondary" type="button" id="retry-assessment-videos" hidden>重试未完成的视频</button><a href="#assessmentResult" class="button secondary">看短板线索</a></div>
         <p id="assessment-upload-status" class="result" role="status"></p><p id="copy-status" role="status"></p>
       </div>
       <div class="assessment-report" id="assessmentResult" aria-labelledby="assessmentReportTitle" hidden></div>
@@ -348,26 +354,15 @@ body > footer { display: flex; justify-content: space-between; flex-wrap: wrap; 
 <section id="program" hidden><div class="light"><h2>专属12周计划</h2><p>正式服务流程为评估、购买、生成初稿、郭鉴贤审核、发放计划和加入一对一微信训练群。</p><p>试用流程支持生成、编辑和导出教练草案。首个四周按训练日编排，第五到十二周先列阶段目标。草案和评估保存在当前浏览器。</p><div class="actions"><button id="draft">生成试用草案</button></div></div><div id="editor" hidden><label>教练草案<textarea id="plan" rows="15"></textarea></label><div class="actions"><button id="save">保存修改</button><button class="secondary" id="download">导出草案</button></div></div><div id="planStatus" class="result" role="status"></div></section>
 
 <section id="courts" hidden><h2>矮筐地图</h2><p>有奖征集附近矮筐。试用仅保存本机提报，正式奖励和审核规则待公布。</p><label>搜索已记录的地点<input id="search" placeholder="输入城市、场地或地址"></label><ul id="courtList"></ul><form id="courtForm"><div class="grid"><label>场地名称<input name="name" required maxlength="60"></label><label>城市及地址<input name="address" required maxlength="120"></label><label>实测或估计筐高（cm）<input name="height" required type="number" min="100" max="304" step=".1"></label><label>高度来源<select name="method"><option>估计</option><option>实测</option></select></label><label>场地照片（可选）<input name="photo" type="file" accept="image/jpeg,image/png,image/webp"></label></div><button>保存提报</button></form><div id="courtStatus" class="result" role="status"></div></section><section id="student-portal" class="portal-section"><div class="card portal-card"><h2>查看我的计划</h2>
-<p>用报名查询码查看评估状态、教练发回的 RSI 反馈和训练计划。计划交付后，也可以在这里提交训练反馈。</p>
+<p>教练确认到账后会发放计划查询码。输入查询码可查看交付的训练计划和教练发布的 RSI 分析。日常训练反馈请在专属微信群里沟通。</p>
 <form id="student-access"><label>学员查询码<input name="code" required autocomplete="off"></label><button>查询计划</button></form>
 <div class="result" id="student-status" role="status"></div>
 <pre class="card portal-text" id="student-plan" hidden></pre>
-<div id="student-messages" class="result"></div>
 <article id="student-rsi-feedback" class="card student-rsi-feedback" hidden>
   <h3>跳深 RSI 反馈</h3>
   <p id="student-rsi-metrics" class="portal-text"></p>
   <p id="student-rsi-note" class="portal-text"></p>
 </article>
-<form id="student-rsi-upload" class="card rsi-upload" hidden>
-  <h3>上传跳深视频（选填）</h3>
-  <p>有跳深经验且动作无痛时，可提交一段已有视频供教练测量。用侧面固定机位拍全双脚、地面和整个动作，上传一段包含一次测试的原速 MP4，最大 20 MB。</p>
-  <p>条件允许时用 120 fps 或更高的原片。请保留首次触地、再次离地和弹起后落地，避免转发压缩、调速和拼接。</p>
-  <label>跳深视频<input type="file" name="video" accept="video/mp4,.mp4" required></label>
-  <label class="rsi-consent"><input type="checkbox" name="consent" required> 我有权提交这段视频，同意供教练进行本次训练评估。</label>
-  <button type="submit">上传给教练</button>
-  <p id="student-rsi-status" class="result" role="status"></p>
-</form>
-<form id="student-feedback" hidden><label>训练反馈<textarea name="message" maxlength="1500" required placeholder="训练完成情况、实际负荷和动作感受"></textarea></label><button>提交反馈</button></form>
 </div></section>
 </main><footer><span>弹跳实验室 · Jump Lab</span><a href="/manage">网站管理</a><span><!--FILING_LINKS--></span></footer>
 <script>
@@ -457,7 +452,7 @@ function showAssessmentResult(a) {
   if (findings.length) container.append(results);
   container.hidden = false;
 }
-function recordAssessment(form){const {assessmentVideo,assessmentVideoConsent,dataConsent,healthConsent,...a}=Object.fromEntries(new FormData(form));for(const k of ['reach','standing','running','weight','squat'])a[k]=Number(a[k]);if(a.standing<a.reach||(a.running&&a.running<a.reach)){el('assessmentResult').textContent='请核对摸高数据。起跳摸高应大于或等于站立摸高。';return}assessment=a;showAssessmentResult(a);};
+function recordAssessment(form){const {assessmentVideoConsent,dataConsent,healthConsent,...a}=Object.fromEntries(new FormData(form));for(const k of ['reach','standing','running','weight','squat'])a[k]=Number(a[k]);if(a.standing<a.reach||(a.running&&a.running<a.reach)){el('assessmentResult').textContent='请核对摸高数据。起跳摸高应大于或等于站立摸高。';return}assessment=a;showAssessmentResult(a);};
 if(assessment){for(const [k,v] of Object.entries(assessment)){const input=el('assessmentForm').elements[k];if(input)input.value=['reboundCount','leftControl','rightControl'].includes(k)?(v??''):(v||'')}showAssessmentResult(assessment)}
 const saved=read('plan','');if(saved){el('editor').hidden=false;el('plan').value=saved}
 el('draft').onclick=()=>{if(!assessment){el('planStatus').textContent='请先完成免费评估。';return}if(assessment.pain!=='no'){el('planStatus').textContent='待人工确认伤病和疼痛情况。';return}

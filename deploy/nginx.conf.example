@@ -20,7 +20,7 @@ server {
     proxy_set_header X-Real-IP $remote_addr;
     proxy_set_header X-Forwarded-Proto https;
 
-    location ~ ^/(api/student/drop-jump|map/api/(checks|repairs|courts))$ {
+    location ~ ^/(api/student/drop-jump|api/assessment/video/[a-z-]+|map/api/(checks|repairs|courts))$ {
         client_max_body_size 21m;
         limit_req zone=jump_lab_requests burst=12 nodelay;
         proxy_read_timeout 100s;
@@ -31,5 +31,9 @@ server {
         proxy_pass http://127.0.0.1:8765;
     }
     location = /healthz { return 404; }
+    location = /coach/google/callback {
+        access_log off;
+        proxy_pass http://127.0.0.1:8765;
+    }
     location / { proxy_pass http://127.0.0.1:8765; }
 }

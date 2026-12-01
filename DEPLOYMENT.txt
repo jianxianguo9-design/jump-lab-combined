@@ -59,7 +59,7 @@ ICP 备案控制台 https://console.cloud.tencent.com/beian
     openssl rand -hex 32
     sudoedit /etc/jump-lab/site.env
 
-4. 在环境文件中，把 JUMP_LAB_PUBLIC_ORIGIN 换成最终网址，例如 https://example.com，末尾不加斜杠。把两次生成的不同随机值分别填入 JUMP_LAB_COACH_KEY 和 MAP_SITE_SECRET。前者是自建版教练后台和点位审核的访问码，放进自己的密码管理器；后者由服务器使用。JUMP_LAB_PRIVACY_CONTACT 填写能公开给用户的联系渠道。ICP备案号出来后再填 JUMP_LAB_ICP_NUMBER，公安编号单独填。未开通腾讯云短信时保留 PHONE_LOGIN_ENABLED=0。
+4. 在环境文件中，把 JUMP_LAB_PUBLIC_ORIGIN 换成最终网址，例如 https://example.com，末尾不加斜杠。把两次生成的不同随机值分别填入 JUMP_LAB_COACH_KEY 和 MAP_SITE_SECRET。前者是点位审核访问码，也供服务器签名教练后台会话，放进自己的密码管理器；后者由服务器使用。JUMP_LAB_PRIVACY_CONTACT 填写能公开给用户的联系渠道。ICP备案号出来后再填 JUMP_LAB_ICP_NUMBER，公安编号单独填。未开通腾讯云短信时保留 PHONE_LOGIN_ENABLED=0。
 5. 在高德开放平台「应用管理」选正确的 Web 端 JS API Key，给正式域名设置白名单。填 AMAP_KEY 和同一个 Key 对应的 AMAP_SECURITY_CODE。安全密钥只填入服务器的环境文件，网站的 /_AMapService/ 负责高德服务代理。如果旧站仍需服务，可按高德控制台允许的方式让两个域名继续有效，或给新域名单独申请 Key。
 6. 从 ~/jump-lab-stage 运行下列命令。健康检查预期返回 {"ok":true}。出错时检查日志中的首个错误。Node 仅监听服务器自己的 127.0.0.1:8765，外网无需放行 8765。
 
@@ -108,3 +108,23 @@ Node.js 官方下载 https://nodejs.org/en/download/archive/v24
 • 后续让 agent 更新网站时，在源码工作目录改动、构建、通过自带测试后，再更新服务器 /opt/jump-lab/app 并重启 jump-lab 服务。保留上个可运行版本以便回滚。程序代码与 /var/lib/jump-lab 的训练库、地图库、地图媒体和 /etc/jump-lab 的密钥配置分开。更新前安排备份，做整目录备份时应先停止写入或使用 SQLite 一致性备份，并对备份限制访问、核实可恢复。以后如启动收费，再按实际模式向备案服务商及主管部门确认所需手续。
 
 腾讯云短信使用须知 https://cloud.tencent.com/document/product/382/13444/
+
+六、启用 Google 教练登录
+
+1. 在 Google Cloud 创建项目并设置 OAuth 授权页面。应用处于测试状态时，把教练账号添加为测试用户。创建「Web 应用」OAuth 客户端，添加与实际站点完全一致的授权回调地址，例如 https://example.com/coach/google/callback。
+2. 在 /etc/jump-lab/site.env 填 GOOGLE_COACH_CLIENT_ID、GOOGLE_COACH_CLIENT_SECRET 和 GOOGLE_COACH_EMAIL。邮箱应当是能进入 Google 登录页面的实际账号地址。QQ 邮箱注册的 Google 账号需要同时填写该账号的 GOOGLE_COACH_SUB，以稳定识别身份。可在 Google OAuth 2.0 Playground 用该账号授权 openid 和 email，交换令牌后用 GET 请求 https://openidconnect.googleapis.com/v1/userinfo，复制 JSON 里的 sub 值。无需把访问令牌发给别人。
+3. 重启 jump-lab 服务。通过正式 HTTPS 地址打开 /coach，点击「用 Google 登录」。依次测试你的账号、一个未授权账号和退出登录。浏览器必须能访问 Google 登录端点，服务器也必须能访问 Google 的令牌交换和用户信息端点。
+
+Google 登录官方指引 https://developers.google.com/identity/openid-connect/openid-connect
+Google OAuth 2.0 Playground https://developers.google.com/oauthplayground/
+
+七、收款和公众号
+
+1. 学员免费提交评估数据和视频后，会得到报名编号。确认有实际到账记录后，在教练后台核对该编号并点击「确认到账并生成查询码」。在一对一聊天把查询码发给学员，再录入和交付训练计划。日常训练情况在专属微信群沟通。查询码不要放进群公告、公开文章或链接参数。
+2. 线上持续收取训练服务费时，按实际服务场景向微信支付申请合适的商户收款能力。个人静态收款码的远程使用受限制。先用商户账单人工核对，后续若要自动发码，接入支付通知验签、查单及同一订单只发一次，再用真实小额订单测试。
+3. 去微信公众平台注册公众号。先确定主体、账号类型和控制台实际提供的认证及菜单能力。网站有了正式 HTTPS 网址后，若公众号支持配置网页菜单，可以增加「查训练计划」指向网站首页的 #student-portal，让学员在网页上输入查询码。也可先通过私聊或公众号回复发出查询页面链接。
+4. 如以后想让用户在公众号对话里发送查询码，先确认该账号开放消息回调能力，再申请开发配置、部署并验证回调。建议回复受控的查询入口或做账号绑定后查看个人计划。当前版本的查询页面可以独立使用，公众号和微信支付需要取得账号及商户配置后另行接入。
+
+微信公众平台 https://mp.weixin.qq.com/
+微信支付公众号接入 https://pay.wechatpay.cn/static/applyment_guide/applyment_detail_public.shtml
+个人静态收款码管理 https://www.beijing.gov.cn/zhengce/zhengcefagui/qtwj/202204/t20220407_2655822.html
