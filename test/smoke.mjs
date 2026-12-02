@@ -127,6 +127,12 @@ try {
   const point = new FormData();
   for (const [k, v] of Object.entries({ city: '上海市', name: '合并测试点位', address: '测试路', hoop: '东侧', height: '270', method: '估测', access: '免费', consent: 'yes' })) point.set(k, v);
   point.set('photo', new Blob([Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j3ioAAAAASUVORK5CYII=', 'base64')], { type: 'image/png' }), 'test.png');
+  const validPhoto = point.get('photo');
+  point.set('photo', new Blob([validPhoto, new Uint8Array(400_001 - validPhoto.size)], { type: 'image/png' }), 'too-large.png');
+  const oversizedPhoto = await call('/map/api/courts', using({ method: 'POST', headers: { Origin: publicOrigin }, body: point }, gate, contributor));
+  assert.equal(oversizedPhoto.status, 400);
+  assert.match((await oversizedPhoto.json()).error, /400 KB/);
+  point.set('photo', validPhoto);
   const posted = await call('/map/api/courts', using({ method: 'POST', headers: { Origin: publicOrigin }, body: point }, gate, contributor));
   assert.equal(posted.status, 201, await posted.clone().text());
   const { id } = await posted.json();

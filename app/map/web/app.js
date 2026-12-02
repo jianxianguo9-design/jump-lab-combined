@@ -192,7 +192,7 @@ function repairForm(item, kind) {
     '<label>现场照片或短视频' + (completion ? '' : '（选填）') +
     '<input name="file" type="file" accept="image/*,video/mp4,video/quicktime,.mov,.mp4"' +
     (completion ? ' required' : '') + '></label>' +
-    '<p class="hint">视频支持 MP4、MOV，最多 10 MB。凭证仅供站长审核，请避开人脸、车牌和私人信息。</p>' +
+    '<p class="hint">照片会自动压缩至 400 KB 以内。视频支持 MP4、MOV，最多 10 MB。凭证仅供站长审核，请避开人脸、车牌和私人信息。</p>' +
     '<p class="error" role="alert" hidden></p><div class="card-actions"><button class="primary">' +
     (completion ? '提交凭证' : '提交损坏报告') + '</button>' + button('返回详情', 'back') + '</div></form>');
   bindCourtFeedback(item, '/api/repairs', completion ? '凭证已提交，等待场地方验收确认。' : '损坏报告已提交，等待站长处理。', kind);
@@ -233,7 +233,7 @@ function bindCourtFeedback(item, path, message, kind) {
 
 const heightField = '<label>筐高（厘米）<input type="number" name="height" min="100" max="304" step="1" inputmode="numeric" required placeholder="例如 265"></label>';
 const photoField = '<label>现场照片<input type="file" name="photo" accept="image/*" required></label>' +
-  '<p class="hint">拍清楚对应的篮筐。请避开人脸、车牌和私人信息。</p>' +
+  '<p class="hint">拍清对应的篮筐即可。照片会在手机或电脑上自动压缩至 400 KB 以内。请避开人脸、车牌和私人信息。</p>' +
   '<label class="consent"><input type="checkbox" name="consent" value="yes" required><span>我确认有权上传这张照片，同意审核通过后公开展示。球场信息提交后可公开查看。</span></label>';
 
 async function startUpload() {
@@ -306,11 +306,12 @@ function entryForm() {
     const warning = form.querySelector('.error');
     warning.hidden = true;
     submit.disabled = true;
-    submit.textContent = '正在上传…';
+    submit.textContent = '正在压缩照片…';
     try {
       const data = new FormData(form);
       const file = await preparePhoto(form.elements.photo.files[0]);
       data.set('photo', file, 'court.jpg');
+      submit.textContent = '正在上传…';
       await session();
       const { id } = await api('/api/courts', { method: 'POST', body: data });
       if (form.isConnected && $('dialog').open) {
@@ -383,13 +384,16 @@ async function preparePhoto(file) {
     const image = new Image();
     image.src = url;
     await image.decode();
-    const factor = Math.min(1, 1600 / Math.max(image.naturalWidth, image.naturalHeight));
     const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.round(image.naturalWidth * factor));
-    canvas.height = Math.max(1, Math.round(image.naturalHeight * factor));
-    canvas.getContext('2d', { alpha: false }).drawImage(image, 0, 0, canvas.width, canvas.height);
-    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', .82));
-    if (blob && blob.size < 2_500_000) return blob;
+    const context = canvas.getContext('2d', { alpha: false });
+    for (const [longEdge, quality] of [[1280, .76], [1280, .62], [1024, .62], [800, .56]]) {
+      const factor = Math.min(1, longEdge / Math.max(image.naturalWidth, image.naturalHeight));
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * factor));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * factor));
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', quality));
+      if (blob?.type === 'image/jpeg' && blob.size <= 400_000) return blob;
+    }
   } catch {
     throw new Error('手机未能读取这张照片，请换成 JPG 或 PNG 再试。');
   } finally {

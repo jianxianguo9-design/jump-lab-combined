@@ -6,7 +6,7 @@ const assetPaths = {
 };
 const photoTypes = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 const videoTypes = { 'video/mp4': 'mp4', 'video/quicktime': 'mov' };
-const maxPhoto = 2_500_000;
+const maxPhoto = 400_000;
 const maxRepairVideo = 10_000_000;
 const maxMeasurementVideo = 20_000_000;
 const courtRoutes = ['/api/courts', '/api/checks', '/api/visits', '/api/repairs'];
@@ -142,7 +142,7 @@ async function readBoundedForm(request, limit = maxPhoto + 20_000, tooLarge = '�
 async function readPhoto(form) {
   const photo = form.get('photo');
   if (!(photo instanceof Blob) || !photoTypes[photo.type] || photo.size < 12 || photo.size > maxPhoto) {
-    throw new RequestError('请上传一张 JPG、PNG 或 WebP 照片（不超过 2.5 MB）。');
+    throw new RequestError('请上传一张 JPG、PNG 或 WebP 照片（不超过 400 KB）。');
   }
   const head = new Uint8Array(await photo.slice(0, 12).arrayBuffer());
   const text = new TextDecoder().decode(head);
