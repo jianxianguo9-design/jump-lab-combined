@@ -249,7 +249,7 @@ body > footer { display: flex; justify-content: space-between; flex-wrap: wrap; 
   <div class="assessment-layout">
     <div class="assessment-aside">
       <h2>免费弹跳评估</h2>
-      <p>先填摸高数据，再提交已有测试视频和训练情况。提交后请把报名编号发给教练，确认到账后教练会发放计划查询码。</p>
+      <p>先填摸高数据，再提交<!-- assessment-videos -->已有测试视频和<!-- /assessment-videos -->训练情况。提交后请把报名编号发给教练，确认到账后教练会发放计划查询码。</p>
       <details class="measurement">
         <summary>站立、原地、助跑摸高怎么区分？</summary>
         <dl><dt>站立摸高</dt><dd>双脚不离地，单手向上伸到最高点。</dd>
@@ -260,7 +260,7 @@ body > footer { display: flex; justify-content: space-between; flex-wrap: wrap; 
     </div>
     <div class="form-shell">
       <form id="assessmentForm">
-        <ol class="steps" aria-label="评估进度" hidden><li>摸高数据</li><li>测试视频</li><li>训练条件</li><li>身体与动作</li></ol>
+        <ol class="steps" aria-label="评估进度" hidden><li>摸高数据</li><!-- assessment-videos --><li>测试视频</li><!-- /assessment-videos --><li>训练条件</li><li>身体与动作</li></ol>
         <fieldset class="assessment-step">
           <legend tabindex="-1">摸高数据</legend><p class="step-note">称呼、站立摸高和原地摸高必填，其他数据有记录再填。</p>
           <div class="assessment-fields">
@@ -272,6 +272,7 @@ body > footer { display: flex; justify-content: space-between; flex-wrap: wrap; 
             <label class="wide">深蹲 1RM（kg，选填）<input name="squat" type="number" min="1" max="550" step=".1" inputmode="decimal" placeholder="有近期记录再填"></label>
           </div>
         </fieldset>
+        <!-- assessment-videos -->
         <fieldset class="assessment-step">
           <legend tabindex="-1">测试视频</legend>
           <p class="step-note">请充分热身后再测试，在平整、防滑、有足够空间的场地拍摄。有疼痛、不适或动作失控时停止。已有视频可以按项目上传，每段原速 MP4 最大 20 MB。</p>
@@ -285,6 +286,7 @@ body > footer { display: flex; justify-content: space-between; flex-wrap: wrap; 
           <p class="step-note">跳深用侧面机位拍清双脚、地面和落地。台高由教练结合经验和落地能力确认，熟练者可在教练确认后使用略高于膝盖的稳固台面。第一次测可按教练指导降低台高，也可以跳过。</p>
           <label class="rsi-consent"><input type="checkbox" name="assessmentVideoConsent"> 我有权提交所选视频，同意授权教练仅用于本次评估。</label>
         </fieldset>
+        <!-- /assessment-videos -->
         <fieldset class="assessment-step">
           <legend tabindex="-1">训练条件</legend><p class="step-note">按你平时能用的器械和能坚持的时间填写。</p>
           <div class="assessment-fields">

@@ -45,6 +45,7 @@ for (const [name, type] of [['intake_version', 'INTEGER NOT NULL DEFAULT 0'], ['
 }
 db.exec('CREATE UNIQUE INDEX IF NOT EXISTS registrations_query_code ON registrations(query_code)');
 const assessmentVideoKinds = new Set(['arm-swing', 'hands-on-hips', 'drop-jump', 'sprint', 'approach-reach']);
+const studentVideoUploads = process.env.JUMP_LAB_ASSESSMENT_VIDEO_ENABLED === '1';
 const digest = value => createHash('sha256').update(value).digest();
 const supplied = configuredKey;
 const saved = db.prepare("SELECT value FROM settings WHERE key='coach'").get();
@@ -140,7 +141,8 @@ const filingLinks = [
     ? '<a href="https://beian.mps.gov.cn/#/query/webSearch?code=' + publicSecurityNumber +
       '" rel="noopener">公安联网备案 ' + publicSecurityNumber + ' 号</a>' : '',
 ].filter(Boolean).join(' · ');
-const html = readFileSync(new URL('./index.html', import.meta.url), 'utf8').replace('<!--FILING_LINKS-->', filingLinks);
+const page = readFileSync(new URL('./index.html', import.meta.url), 'utf8').replace('<!--FILING_LINKS-->', filingLinks);
+const html = studentVideoUploads ? page : page.replace(/<!-- assessment-videos -->[\s\S]*?<!-- \/assessment-videos -->/g, '');
 const coachSection = readFileSync(new URL('./coach-section.html', import.meta.url), 'utf8');
 const coachPage = html.replace('</style>', 'body>header, main>section:not(#coach-admin){display:none}</style>').replace('</main>', coachSection + '</main>');
 const managementPage = `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -209,6 +211,9 @@ const server = http.createServer(async (req,res) => {
       return answer(res,201,{uploadToken:code, reference:id});
     }
     const uploadMatch = path.match(/^\/api\/assessment\/video\/([a-z-]+)$/);
+    if (method === 'PUT' && !studentVideoUploads && (uploadMatch || path === '/api/student/drop-jump')) {
+      return answer(res,403,{error:'学员评估视频上传已暂停。'});
+    }
     if (method === 'PUT' && uploadMatch && assessmentVideoKinds.has(uploadMatch[1])) {
       const registration = db.prepare('SELECT id, assessment FROM registrations WHERE token=? AND intake_version=1')
         .get(digest(credentials(req)).toString('hex'));
